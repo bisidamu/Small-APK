@@ -9,6 +9,17 @@ on:
 permissions:
   contents: write
 
+# Cancel superseded runs instead of queueing them
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # SDK lives inside the workspace so actions/cache can restore it
+  ANDROID_SDK_ROOT: ${{ github.workspace }}/.android-sdk
+  ANDROID_HOME: ${{ github.workspace }}/.android-sdk
+  SDK_CACHE_KEY: android-sdk-v1-35-35.0.0
+
 jobs:
   release:
     runs-on: ubuntu-latest
@@ -19,17 +30,27 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
+          cache-dependency-path: requirements.txt
 
       - name: Install signing libraries
         run: pip install -r requirements.txt
 
+      # Cache the downloaded SDK platform + build-tools (~hundreds of MB).
+      # Only re-downloads when the key changes.
+      - name: Cache Android SDK
+        id: sdk-cache
+        uses: actions/cache@v4
+        with:
+          path: .android-sdk
+          key: ${{ env.SDK_CACHE_KEY }}
+          restore-keys: android-sdk-
+
       - name: Install SDK platform + build-tools
+        if: steps.sdk-cache.outputs.cache-hit != 'true'
         run: |
-          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
-          export ANDROID_HOME="$SDK" ANDROID_SDK_ROOT="$SDK"
-          SDKMGR=$(echo "$SDK"/cmdline-tools/*/bin/sdkmanager | tr ' ' '\n' | tail -1)
-          yes | "$SDKMGR" --licenses >/dev/null || true
-          "$SDKMGR" "platforms;android-35" "build-tools;35.0.0"
+          SDKMGR=$(echo /usr/local/lib/android/sdk/cmdline-tools/*/bin/sdkmanager | tr ' ' '\n' | tail -1)
+          yes | "$SDKMGR" --sdk_root="$ANDROID_SDK_ROOT" --licenses >/dev/null || true
+          "$SDKMGR" --sdk_root="$ANDROID_SDK_ROOT" "platforms;android-35" "build-tools;35.0.0"
 
       - name: Build APK
         run: python build.py
