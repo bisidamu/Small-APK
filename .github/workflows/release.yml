@@ -21,7 +21,7 @@ jobs:
           cache: pip
 
       - name: Install signing libraries
-        run: pip install cryptography asn1crypto
+        run: pip install -r requirements.txt
 
       - uses: android-actions/setup-android@v3
 
