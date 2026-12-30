@@ -24,7 +24,12 @@ jobs:
         run: pip install -r requirements.txt
 
       - name: Install SDK platform + build-tools
-        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+        run: |
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          export ANDROID_HOME="$SDK" ANDROID_SDK_ROOT="$SDK"
+          SDKMGR=$(echo "$SDK"/cmdline-tools/*/bin/sdkmanager | tr ' ' '\n' | tail -1)
+          yes | "$SDKMGR" --licenses >/dev/null || true
+          "$SDKMGR" "platforms;android-35" "build-tools;35.0.0"
 
       - name: Build APK
         run: python build.py
